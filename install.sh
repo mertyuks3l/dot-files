@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ╔══════════════════════════════════════════════════════════════════╗
-# ║  Arch Linux Post-Install Bootstrap Script                       ║
-# ║  Hyprland + Noctalia Shell + Alacritty + Zsh                    ║
+# ║  CachyOS (KDE Plasma) Post-Install Bootstrap Script             ║
+# ║  Hyprland (Lua) + Noctalia v5 + Alacritty + KDE Apps + Zsh      ║
 # ║                                                                  ║
 # ║  Usage:                                                          ║
 # ║    chmod +x install.sh && ./install.sh                           ║
 # ║    ./install.sh --dry-run    (preview without executing)         ║
 # ║                                                                  ║
-# ║  Run this as a NORMAL USER on a fresh Arch install.              ║
+# ║  Run as a NORMAL USER on CachyOS with KDE Plasma installed.      ║
 # ║  The script uses sudo when root privileges are needed.           ║
 # ╚══════════════════════════════════════════════════════════════════╝
 
@@ -44,7 +44,7 @@ run() {
 }
 
 # ── Configuration ─────────────────────────────────────────────────
-DOTFILES_REPO="https://github.com/MertYksl03/dot-files.git"
+DOTFILES_REPO="https://github.com/mertyuks3l/dot-files.git"
 DOTFILES_DIR="$HOME/dot-files"
 CONFIG_DIR="$HOME/.config"
 
@@ -61,7 +61,16 @@ fi
 success "Running as user: $USER"
 
 # Check internet
-if ! ping -c 1 -W 3 archlinux.org &>/dev/null; then
+has_internet() {
+    # Some hosts (e.g. cachyos.org) drop ping/ICMP, so try HTTPS first, then ping fallbacks
+    curl -fsS --max-time 5 -o /dev/null https://archlinux.org 2>/dev/null && return 0
+    curl -fsS --max-time 5 -o /dev/null https://www.google.com 2>/dev/null && return 0
+    ping -c 1 -W 3 1.1.1.1 &>/dev/null && return 0
+    ping -c 1 -W 3 8.8.8.8 &>/dev/null && return 0
+    return 1
+}
+
+if ! has_internet; then
     error "No internet connection. Connect to the internet and try again."
     exit 1
 fi
@@ -72,64 +81,58 @@ if $DRY_RUN; then
 fi
 
 # ══════════════════════════════════════════════════════════════════
-# 2. INSTALL YAY (AUR HELPER)
+# 2. AUR HELPER (CachyOS ships paru)
 # ══════════════════════════════════════════════════════════════════
-step "2/8 · Installing yay (AUR helper)"
+step "2/8 · Checking AUR helper (paru)"
 
-if command -v yay &>/dev/null; then
-    success "yay is already installed, skipping."
+if command -v paru &>/dev/null; then
+    success "paru is already installed."
 else
-    info "Installing base-devel and git..."
-    run "sudo pacman -S --needed --noconfirm base-devel git"
-
-    info "Cloning and building yay..."
-    run "git clone https://aur.archlinux.org/yay-bin.git /tmp/yay-build"
-    run "cd /tmp/yay-build && makepkg -si --noconfirm"
-    run "rm -rf /tmp/yay-build"
-    success "yay installed."
+    info "Installing paru from the CachyOS repo..."
+    run "sudo pacman -S --needed --noconfirm paru"
+    success "paru installed."
 fi
 
 # ══════════════════════════════════════════════════════════════════
-# 3. INSTALL PACMAN PACKAGES
+# 3. INSTALL REPO PACKAGES
+#    KDE Plasma is already installed by CachyOS, so Dolphin, Kate,
+#    Ark, Gwenview, polkit-kde-agent, kwallet, pipewire,
+#    NetworkManager and power-profiles-daemon are already there.
 # ══════════════════════════════════════════════════════════════════
-step "3/8 · Installing pacman packages"
+step "3/8 · Installing packages"
 
 PACMAN_PACKAGES=(
     # ── Hyprland & Wayland core ──
     hyprland
-    xdg-desktop-portal-hyprland
-    xdg-desktop-portal-gtk          # Needed for file dialogs (nautilus)
-    qt6-base
-    qt6-declarative
+    xdg-desktop-portal-hyprland      # Screenshots / screen sharing
+    xdg-desktop-portal-kde           # KDE file picker
     qt6-wayland
-    polkit-gnome                     # Authentication agent
+    qt5-wayland
+
+    # ── Shell ──
+    noctalia                         # Noctalia v5 desktop shell (bar, panels, lock, screenshots, clipboard)
 
     # ── Terminal & shell ──
     alacritty
     zsh
 
+    # ── KDE apps / integration (most come with CachyOS KDE) ──
+    dolphin                          # File manager
+    kate                             # Text editor
+    ark                              # Archives
+    gwenview                         # Image viewer
+    kcalc                            # Calculator
+    plasma-systemmonitor             # System monitor
+    polkit-kde-agent                 # Authentication agent
+    kwallet-pam                      # Unlock KWallet on login
+    plasma-integration               # QT_QPA_PLATFORMTHEME=kde
+    breeze breeze-gtk breeze-icons breeze-cursors
+
     # ── Desktop utilities ──
-    nautilus                         # File manager
-    wl-clipboard                     # Clipboard (wl-copy / wl-paste)
-    cliphist                         # Clipboard history (noctalia)
-    playerctl                        # Media controls
-    brightnessctl                    # Brightness control
-
-    # ── Audio ──
-    pipewire
-    pipewire-pulse
-    wireplumber
-
-    # ── Display manager ──
-    sddm                             # Login manager
-
-    # ── Power management ──
-    tlp
-
-    # ── Networking ──
-    networkmanager
-    bluez
-    bluez-utils
+    wl-clipboard                     # CLI clipboard helpers (wl-copy / wl-paste)
+    brightnessctl                    # Brightness backend
+    libnotify                        # notify-send (used by Hyprland Lua toggles)
+    pavucontrol
 
     # ── Fonts ──
     ttf-cascadia-code-nerd           # CaskaydiaCove Nerd Font
@@ -142,13 +145,12 @@ PACMAN_PACKAGES=(
     wget
     bat                              # MANPAGER in zshrc
     fastfetch                        # System info (zshrc startup)
-    nsxiv                            # Image viewer (wallpaper menu)
     unzip
 )
 
 info "Installing ${#PACMAN_PACKAGES[@]} packages via pacman..."
 run "sudo pacman -S --needed --noconfirm ${PACMAN_PACKAGES[*]}"
-success "Pacman packages installed."
+success "Packages installed."
 
 # ══════════════════════════════════════════════════════════════════
 # 4. INSTALL AUR PACKAGES
@@ -156,45 +158,23 @@ success "Pacman packages installed."
 step "4/8 · Installing AUR packages"
 
 AUR_PACKAGES=(
-    noctalia-shell                   # Desktop shell (bar, panels, lock, widgets)
-    google-chrome-stable             # Browser
+    google-chrome                    # Browser (google-chrome-stable)
     spotify                          # Music player
 )
 
-info "Installing ${#AUR_PACKAGES[@]} packages via yay..."
 for pkg in "${AUR_PACKAGES[@]}"; do
     if pacman -Qi "$pkg" &>/dev/null; then
         success "$pkg is already installed, skipping."
     else
         info "Installing $pkg..."
-        run "yay -S --noconfirm --needed $pkg"
+        run "paru -S --noconfirm --needed $pkg"
     fi
 done
 success "AUR packages installed."
 
-# ══════════════════════════════════════════════════════════════════
-# 4.5 ENABLE REQUIRED SERVICES
-# ══════════════════════════════════════════════════════════════════
-step "4.5/8 · Enabling required services"
-
-info "Enabling required services..."
-
-# Display manager
-run "sudo systemctl enable sddm"
-
-# Networking
-run "sudo systemctl enable NetworkManager"
-
-# Bluetooth
-run "sudo systemctl enable bluetooth"
-
-# Power management
-run "sudo systemctl enable tlp"
-
-# Audio
-run "sudo systemctl enable pipewire-pulse.service"
-run "sudo systemctl enable wireplumber.service"
-success "Required services enabled."
+# Services: CachyOS KDE already enables the display manager, NetworkManager,
+# bluetooth, pipewire and power-profiles-daemon (used by Noctalia's power
+# profile widget). Do NOT install tlp - it conflicts with power-profiles-daemon.
 
 # ══════════════════════════════════════════════════════════════════
 # 5. SETUP ZSH + OH-MY-ZSH + PLUGINS + POWERLEVEL10K
@@ -252,28 +232,30 @@ step "6/8 · Cloning dotfiles & creating symlinks"
 
 # Clone the repo if it doesn't exist
 if [[ -d "$DOTFILES_DIR" ]]; then
-    warn "Dotfiles directory already exists at $DOTFILES_DIR, skipping clone."
-    info "Pulling latest changes..."
-    run "git -C $DOTFILES_DIR pull --ff-only || true"
+    info "Dotfiles directory already exists at $DOTFILES_DIR."
+    if git -C "$DOTFILES_DIR" diff --quiet && git -C "$DOTFILES_DIR" diff --cached --quiet; then
+        info "Pulling latest changes..."
+        run "git -C $DOTFILES_DIR pull --ff-only || true"
+    else
+        warn "Local modifications detected in $DOTFILES_DIR, skipping git pull."
+    fi
 else
     info "Cloning dotfiles from $DOTFILES_REPO..."
     run "git clone $DOTFILES_REPO $DOTFILES_DIR"
     success "Dotfiles cloned."
 fi
 
-# Helper: create a symlink, backing up existing files
+# Helper: create a symlink, backing up existing files/non-empty dirs
 link() {
     local src="$1"
     local dest="$2"
 
-    # Create parent directory if needed
     local parent
     parent=$(dirname "$dest")
     if [[ ! -d "$parent" ]]; then
         run "mkdir -p $parent"
     fi
 
-    # If the destination exists and is NOT already a symlink to src, back it up
     if [[ -e "$dest" || -L "$dest" ]]; then
         if [[ "$(readlink -f "$dest" 2>/dev/null)" == "$(readlink -f "$src" 2>/dev/null)" ]]; then
             success "Already linked: $dest → $src"
@@ -283,67 +265,45 @@ link() {
         run "mv $dest ${dest}.bak"
     fi
 
-    run "ln -sf $src $dest"
+    run "ln -sfn $src $dest"
     success "Linked: $dest → $src"
 }
 
 info "Creating symlinks..."
 
-# ── Hyprland ──
+# ── Hyprland (Lua config) ──
 link "$DOTFILES_DIR/hypr" "$CONFIG_DIR/hypr"
 
 # ── Alacritty ──
 run "mkdir -p $CONFIG_DIR/alacritty"
 link "$DOTFILES_DIR/alacritty/alacritty.toml" "$CONFIG_DIR/alacritty/alacritty.toml"
 
-# ── Noctalia Shell ──
-# Noctalia stores its config in ~/.config/noctalia-shell/
-run "mkdir -p $CONFIG_DIR/noctalia-shell"
-link "$DOTFILES_DIR/noctalia/settings.json"    "$CONFIG_DIR/noctalia-shell/settings.json"
-link "$DOTFILES_DIR/noctalia/colors.json"      "$CONFIG_DIR/noctalia-shell/colors.json"
-link "$DOTFILES_DIR/noctalia/plugins.json"     "$CONFIG_DIR/noctalia-shell/plugins.json"
-if [[ -d "$DOTFILES_DIR/noctalia/colorschemes" ]]; then
-    link "$DOTFILES_DIR/noctalia/colorschemes" "$CONFIG_DIR/noctalia-shell/colorschemes"
-fi
-if [[ -d "$DOTFILES_DIR/noctalia/plugins" ]]; then
-    link "$DOTFILES_DIR/noctalia/plugins" "$CONFIG_DIR/noctalia-shell/plugins"
-fi
+# ── Noctalia v5 ──
+run "mkdir -p $CONFIG_DIR/noctalia"
+link "$DOTFILES_DIR/noctalia/config.toml" "$CONFIG_DIR/noctalia/config.toml"
 
-# ── Neofetch ──
-run "mkdir -p $CONFIG_DIR/neofetch"
-link "$DOTFILES_DIR/neofetch/config.conf" "$CONFIG_DIR/neofetch/config.conf"
+# ── XDG portals (KDE file picker + Hyprland screencopy) ──
+run "mkdir -p $CONFIG_DIR/xdg-desktop-portal"
+link "$DOTFILES_DIR/xdg-desktop-portal/hyprland-portals.conf" "$CONFIG_DIR/xdg-desktop-portal/hyprland-portals.conf"
+
+# ── Wallpapers ──
+link "$DOTFILES_DIR/Wallpapers" "$HOME/Pictures/Wallpapers"
 
 # ── Zsh ──
 link "$DOTFILES_DIR/zsh/zshrc" "$HOME/.zshrc"
 
-# ── Scripts (make executable) ──
-if ! $DRY_RUN; then
-    chmod +x "$DOTFILES_DIR/scripts/"* 2>/dev/null || true
-    chmod +x "$DOTFILES_DIR/hypr/scripts/"* 2>/dev/null || true
-fi
-success "Scripts marked as executable."
-
 # ══════════════════════════════════════════════════════════════════
-# 7. CREATE DIRECTORIES & ENABLE SERVICES
+# 7. CREATE DIRECTORIES
 # ══════════════════════════════════════════════════════════════════
-step "7/8 · Creating directories & enabling services"
+step "7/8 · Creating directories"
 
-# Create wallpaper directory
-run "mkdir -p $HOME/Pictures/Wallpapers"
-success "Created ~/Pictures/Wallpapers"
+# Screenshots output directory (used by Noctalia screenshot tool)
+run "mkdir -p $HOME/Pictures/Screenshots"
+success "Created ~/Pictures/Screenshots"
 
-# Create a programs directory (referenced in zshrc PATH)
+# User binaries directory (referenced in zshrc PATH)
 run "mkdir -p $HOME/programs"
 success "Created ~/programs"
-
-# Enable services
-info "Enabling NetworkManager..."
-run "sudo systemctl enable --now NetworkManager.service"
-
-info "Enabling Bluetooth..."
-run "sudo systemctl enable --now bluetooth.service"
-
-success "Services enabled."
 
 # ══════════════════════════════════════════════════════════════════
 # 8. DONE
@@ -355,22 +315,19 @@ echo "╔═══════════════════════�
 echo "║                    Installation Complete! 🎉                    ║"
 echo "╠══════════════════════════════════════════════════════════════════╣"
 echo "║                                                                 ║"
-echo "║  Your Hyprland + Noctalia Shell desktop is ready.               ║"
+echo "║  Your Hyprland + Noctalia v5 desktop is ready.                  ║"
 echo "║                                                                 ║"
 echo "║  Next steps:                                                    ║"
 echo "║                                                                 ║"
-echo "║  1. Log out and select 'Hyprland' from your display manager,    ║"
-echo "║     or reboot and start Hyprland from the TTY:                  ║"
-echo "║       $ Hyprland                                                ║"
+echo "║  1. Log out and pick 'Hyprland' in the login screen session     ║"
+echo "║     list (KDE Plasma stays available as a separate session).    ║"
 echo "║                                                                 ║"
-echo "║  2. On first Zsh launch, run 'p10k configure' to set up        ║"
-echo "║     Powerlevel10k prompt (or it will auto-start).               ║"
+echo "║  2. On first Zsh launch, run 'p10k configure' to set up         ║"
+echo "║     your Powerlevel10k prompt.                                  ║"
 echo "║                                                                 ║"
-echo "║  3. Add wallpapers to ~/Pictures/Wallpapers to enable           ║"
-echo "║     the wallpaper menu & pywal theming.                         ║"
-echo "║                                                                 ║"
-echo "║  4. Noctalia Shell starts automatically with Hyprland via       ║"
-echo "║     the autostart config.                                       ║"
+echo "║  3. Noctalia starts automatically with Hyprland, picks a        ║"
+echo "║     wallpaper from ~/Pictures/Wallpapers, and applies dynamic   ║"
+echo "║     colors to Hyprland, Alacritty, KDE apps, and GTK.           ║"
 echo "║                                                                 ║"
 echo "╚══════════════════════════════════════════════════════════════════╝"
 echo -e "${NC}"
