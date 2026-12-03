@@ -1,0 +1,49 @@
+# Noctalia v5 config (~/.config/noctalia/config.toml)
+# Full reference: /etc/xdg/quickshell/noctalia-shell/example.toml
+# GUI overrides live in ~/.local/state/noctalia/settings.toml
+
+[shell]
+polkit_agent = false          # KDE's polkit agent is started from hyprland autostart
+
+[shell.screenshot]
+save_to_file      = true
+copy_to_clipboard = true
+directory         = "~/Pictures/Screenshots"
+format            = "png"
+
+[wallpaper]
+directory = "~/Pictures/Wallpapers"
+
+[theme]
+mode   = "dark"
+source = "wallpaper"          # generate colors from the wallpaper
+
+[theme.templates]
+enable_builtin_templates = true
+# hyprland     -> ~/.config/hypr/noctalia.lua (border colors)
+# alacritty    -> ~/.config/alacritty/themes/noctalia.toml
+# kcolorscheme -> KDE color scheme, used by Dolphin/Kate/etc. via QT_QPA_PLATFORMTHEME=kde
+builtin_ids = ["hyprland", "alacritty", "kcolorscheme", "gtk3", "gtk4"]
+
+# Automatic lock & display sleep when idle
+[idle.behavior.lock]
+enabled = true
+timeout = 600                 # lock after 10 minutes
+action  = "lock"
+
+[idle.behavior.screen-off]
+enabled = true
+timeout = 660                 # turn monitors off after 11 minutes
+action  = "screen_off"
+
+# Compact bar override for the rotated vertical monitor (HDMI-A-1)
+[bar.default.monitor.hdmi]
+match       = "HDMI-A-1"
+margin_ends = 12
+start       = ["workspaces"]
+center      = ["clock"]
+end         = ["media", "volume", "control-center"]
+
+[hooks]
+# Pick a fresh random wallpaper as soon as Noctalia finishes starting
+started = "noctalia msg wallpaper-random"
