@@ -53,7 +53,7 @@ elif command -v vim >/dev/null 2>&1; then
 else
     export EDITOR="kate -b"
 fi
-export VISUAL="kate"
+export VISUAL="kate -b"   # -b: wait for the file to close (needed by git commit etc.)
 
 # Colored man pages via bat
 if command -v bat >/dev/null 2>&1; then

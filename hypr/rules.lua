@@ -79,11 +79,11 @@ hl.window_rule({
     float = true,
 })
 
--- Spotify always goes to workspace 10 (external monitor)
+-- VLC: no rounded corners
 hl.window_rule({
-    name  = "spotify-workspace",
-    match = { class = "Spotify" },
-    workspace = "10 silent",
+    name  = "vlc-no-rounding",
+    match = { class = "^vlc$" },
+    rounding = 0,
 })
 
 -- Noctalia settings window
@@ -126,10 +126,10 @@ hl.window_rule({
     float = true,
 })
 
--- Browser Picture-in-Picture video popups
+-- Browser Picture-in-Picture video popups (Firefox: "Picture-in-Picture", Chrome: "Picture in picture")
 hl.window_rule({
     name  = "picture-in-picture",
-    match = { title = "^Picture[- ]in[- ]Picture$" },
+    match = { title = "^Picture[- ]in[- ][Pp]icture$" },
     float = true,
     pin   = true,
     size  = "640 360",

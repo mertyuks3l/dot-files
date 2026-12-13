@@ -1,6 +1,7 @@
 -- Keybinds for my setup
 
 local P = require("programs")
+local toggles = require("toggles")
 local exec = hl.dsp.exec_cmd
 local ipc = P.ipc
 
@@ -12,12 +13,6 @@ end
 
 local function notify(title, body)
     hl.exec_cmd(string.format("notify-send -u low -t 2000 %q %q", title, body))
-end
-
--- hl.get_config may return a boolean or 0/1 depending on the option
-local function is_on(key)
-    local v = hl.get_config(key)
-    return v == true or v == 1
 end
 
 
@@ -99,20 +94,14 @@ bind("XF86AudioPrev",  exec(ipc .. "media previous"), { locked = true })
 ---- TOGGLES (were scripts) ----
 ---------------------------
 
+-- State handling lives in toggles.lua
+
 -- Power save: animations, rounded corners, blur, shadows + power profile
 bind(mainMod .. " + SHIFT + B", function()
-    if is_on("decoration.blur.enabled") then
-        hl.config({
-            animations = { enabled = false },
-            decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } },
-        })
+    if toggles.flip("powersave") then
         hl.exec_cmd(ipc .. "power-set power-saver")
         notify("Hyprland", "Power Saving: ON")
     else
-        hl.config({
-            animations = { enabled = true },
-            decoration = { rounding = 20, blur = { enabled = true }, shadow = { enabled = true } },
-        })
         hl.exec_cmd(ipc .. "power-set balanced")
         notify("Hyprland", "Power Saving: OFF (Eye Candy Mode)")
     end
@@ -120,22 +109,12 @@ end)
 
 -- Focus mode: enable/disable animations
 bind(mainMod .. " + SHIFT + F", function()
-    if is_on("animations.enabled") then
-        hl.config({ animations = { enabled = false } })
-        notify("Hyprland", "Focus mode: ON")
-    else
-        hl.config({ animations = { enabled = true } })
-        notify("Hyprland", "Focus mode: OFF")
-    end
+    notify("Hyprland", toggles.flip("focus") and "Focus mode: ON" or "Focus mode: OFF")
 end)
 
--- Touchpad (disabled at startup in hyprland.lua)
-local touchpadEnabled = false
+-- Touchpad (disabled by default)
 bind(mainMod .. " + SHIFT + T", function()
-    touchpadEnabled = not touchpadEnabled
-    hl.device({ name = "elan0718:00-04f3:30fd-touchpad", enabled = touchpadEnabled })
-    hl.device({ name = "elan0718:00-04f3:30fd-mouse",    enabled = touchpadEnabled })
-    notify("Touchpad", touchpadEnabled and "Enabled" or "Disabled")
+    notify("Touchpad", toggles.flip("touchpad") and "Enabled" or "Disabled")
 end)
 
 
@@ -181,7 +160,6 @@ bind("CTRL + SHIFT + Escape",    exec(P.systemMonitor)) -- System Monitor
 bind(mainMod .. " + B",         exec(P.browser))
 bind(mainMod .. " + C",         exec(P.browser .. " --app=https://claude.ai"))
 bind(mainMod .. " + G",         exec(P.browser .. " --app=https://gemini.google.com"))
-bind(mainMod .. " + P",         exec("spotify"))
 bind(mainMod .. " + Y",         exec(P.browser .. " --new-window https://youtube.com"))
 bind(mainMod .. " + SHIFT + Y", exec(P.browser .. " --app=https://music.youtube.com"))
 bind(mainMod .. " + D",         exec(P.browser .. " https://drive.google.com/drive/my-drive"))

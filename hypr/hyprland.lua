@@ -181,7 +181,11 @@ hl.gesture({
     action    = "workspace",
 })
 
--- Touchpad (and its phantom mouse device) are disabled by default.
--- Toggle with SUPER + SHIFT + T (see keybinds.lua).
-hl.device({ name = "elan0718:00-04f3:30fd-touchpad", enabled = false })
-hl.device({ name = "elan0718:00-04f3:30fd-mouse",    enabled = false })
+
+-----------------
+---- TOGGLES ----
+-----------------
+
+-- Restore power save / focus mode / touchpad state after a reload.
+-- Must stay last so it overrides the defaults above (see toggles.lua).
+require("toggles").apply()

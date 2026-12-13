@@ -24,7 +24,8 @@ Log out and select **Hyprland** at the login screen (KDE Plasma remains availabl
 |---|---|
 | `hypr/hyprland.lua` | Main Hyprland config (monitors, env, look & feel, animations, input) |
 | `hypr/programs.lua` | Default applications & Noctalia IPC command prefix |
-| `hypr/keybinds.lua` | Keybindings, Noctalia IPC actions, and Lua toggles (power-save, focus, touchpad) |
+| `hypr/keybinds.lua` | Keybindings, Noctalia IPC actions, and toggle keys |
+| `hypr/toggles.lua` | Power-save, focus, and touchpad toggle state (survives config reloads) |
 | `hypr/rules.lua` | Smart gaps, workspace rules, KDE/Noctalia window rules, and blur layer rules |
 | `hypr/autostart.lua` | Autostarts Noctalia, KDE Polkit agent, KWallet PAM unlock, and `kbuildsycoca6` |
 | `noctalia/config.toml` | Noctalia v5 configuration (wallpaper colors, templates, idle lock, vertical monitor bar) |

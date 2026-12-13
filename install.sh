@@ -159,18 +159,24 @@ step "4/8 · Installing AUR packages"
 
 AUR_PACKAGES=(
     google-chrome                    # Browser (google-chrome-stable)
-    spotify                          # Music player
 )
 
+# A failed AUR build must not stop the rest of the setup
+AUR_FAILED=()
 for pkg in "${AUR_PACKAGES[@]}"; do
     if pacman -Qi "$pkg" &>/dev/null; then
         success "$pkg is already installed, skipping."
     else
         info "Installing $pkg..."
-        run "paru -S --noconfirm --needed $pkg"
+        if ! run "paru -S --noconfirm --needed $pkg"; then
+            warn "Could not install $pkg, continuing without it."
+            AUR_FAILED+=("$pkg")
+        fi
     fi
 done
-success "AUR packages installed."
+if (( ${#AUR_FAILED[@]} == 0 )); then
+    success "AUR packages installed."
+fi
 
 # Services: CachyOS KDE already enables the display manager, NetworkManager,
 # bluetooth, pipewire and power-profiles-daemon (used by Noctalia's power
@@ -261,8 +267,17 @@ link() {
             success "Already linked: $dest → $src"
             return
         fi
-        warn "Backing up existing: $dest → ${dest}.bak"
-        run "mv $dest ${dest}.bak"
+        # Never reuse a backup name: mv would overwrite an old file backup,
+        # or move a directory inside the old one
+        local base backup n=1
+        base="${dest}.bak-$(date +%Y%m%d-%H%M%S)"
+        backup="$base"
+        while [[ -e "$backup" || -L "$backup" ]]; do
+            backup="${base}_$n"
+            n=$((n + 1))
+        done
+        warn "Backing up existing: $dest → $backup"
+        run "mv -T $dest $backup"
     fi
 
     run "ln -sfn $src $dest"
@@ -331,6 +346,11 @@ echo "║     colors to Hyprland, Alacritty, KDE apps, and GTK.           ║"
 echo "║                                                                 ║"
 echo "╚══════════════════════════════════════════════════════════════════╝"
 echo -e "${NC}"
+
+if (( ${#AUR_FAILED[@]} > 0 )); then
+    warn "These AUR packages failed to install: ${AUR_FAILED[*]}"
+    warn "Retry with: paru -S ${AUR_FAILED[*]}"
+fi
 
 if $DRY_RUN; then
     echo -e "${YELLOW}${BOLD}This was a DRY RUN. No changes were made.${NC}"
